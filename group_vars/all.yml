@@ -1,0 +1,14 @@
+---
+site:
+  name: "my_site"
+  port: 9090
+  dir: "/var/www/{{ site.name }}"
+
+app_dirs:
+  - "{{ site.dir }}"
+  - "{{ site.dir }}/assets"
+  - "{{ site.dir }}/logs"
+
+extra_packages:
+  - curl
+  - unzip

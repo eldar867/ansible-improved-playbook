@@ -1,8 +1,8 @@
 server {
-    listen {{ nginx_port }};
-    server_name {{ app_name }};
+    listen {{ site.port }};
+    server_name {{ site.name }};
 
-    root {{ root_dir }};
+    root {{ site.dir }};
     index index.html;
 
     location / {

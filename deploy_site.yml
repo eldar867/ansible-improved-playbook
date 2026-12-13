@@ -1,39 +1,54 @@
 ---
-- name: Развертывание сайта Nginx с переменными
+- name: Развертывание сайта Nginx (улучшенная версия)
   hosts: web
   become: true
   become_method: su
   become_flags: "-"
-  vars:
-    app_name: "my_site"
-    root_dir: "/var/www/{{ app_name }}"
-    nginx_port: 9090
 
   tasks:
-    - name: Создать каталог сайта
+    - name: Установка пакетов и подготовка окружения
+      block:
+        - name: Установить дополнительные пакеты
+          ansible.builtin.apt:
+            name: "{{ item }}"
+            state: present
+            update_cache: true
+          loop: "{{ extra_packages }}"
+
+        - name: Проверить, что Nginx установлен
+          ansible.builtin.command: nginx -v
+          changed_when: false
+      when: ansible_os_family == "Debian"
+
+    - name: Создать каталоги сайта
       ansible.builtin.file:
-        path: "{{ root_dir }}"
+        path: "{{ item }}"
         state: directory
         mode: '0755'
+      loop: "{{ app_dirs }}"
 
     - name: Сгенерировать HTML-страницу
       ansible.builtin.template:
         src: templates/index.html.j2
-        dest: "{{ root_dir }}/index.html"
+        dest: "{{ site.dir }}/index.html"
         mode: '0644'
+      notify: reload nginx
 
     - name: Настроить конфигурацию Nginx
       ansible.builtin.template:
         src: templates/nginx_site.conf.j2
-        dest: "/etc/nginx/sites-available/{{ app_name }}.conf"
+        dest: "/etc/nginx/sites-available/{{ site.name }}.conf"
         mode: '0644'
+      notify: reload nginx
 
-    - name: Активировать конфигурацию (символическая ссылка)
+    - name: Активировать конфигурацию
       ansible.builtin.file:
-        src: "/etc/nginx/sites-available/{{ app_name }}.conf"
-        dest: "/etc/nginx/sites-enabled/{{ app_name }}.conf"
+        src: "/etc/nginx/sites-available/{{ site.name }}.conf"
+        dest: "/etc/nginx/sites-enabled/{{ site.name }}.conf"
         state: link
+      notify: reload nginx
 
-    - name: Перезагрузить Nginx
+  handlers:
+    - name: reload nginx
       ansible.builtin.command: nginx -s reload
-      changed_when: true
+      listen: "reload nginx"
